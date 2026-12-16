@@ -8,10 +8,30 @@ from PIL import Image
 from google import genai
 from fpdf import FPDF
 
-st.set_page_config(page_title="PLC Scanner Pro", page_icon="⚡", layout="centered")
+st.set_page_config(page_title="PLC SCAN", page_icon="⚡", layout="centered")
 
-st.title("⚡ Escáner Inteligente de PLCs")
-st.write("Sube una imagen o toma foto de cualquier PLC para obtener su documentación técnica y descargar su ficha.")
+st.markdown("""
+    <style>
+    .stApp::before {
+        content: "DJH";
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-30deg);
+        font-size: 160px;
+        font-weight: 900;
+        color: rgba(56, 189, 248, 0.07);
+        letter-spacing: 20px;
+        pointer-events: none;
+        z-index: 0;
+    }
+    </style>
+
+    <div style="background: linear-gradient(135deg, #0369A1 0%, #1E3A8A 100%); padding: 22px; border-radius: 12px; border-left: 6px solid #38BDF8; box-shadow: 0 4px 15px rgba(0,0,0,0.3); margin-bottom: 20px;">
+        <h1 style="color: #FFFFFF; margin: 0; font-size: 32px; letter-spacing: 2px;">⚡ PLC SCAN</h1>
+        <p style="color: #E0F2FE; margin: 6px 0 0 0; font-size: 15px;">Sistema Inteligente de Identificación, Pinout y Documentación Industrial — DJH</p>
+    </div>
+""", unsafe_allow_html=True)
 
 if "ultimo_resultado" not in st.session_state:
     st.session_state.ultimo_resultado = None
@@ -36,7 +56,7 @@ def crear_ficha_pdf(codigo, datos, verificado):
     def limpiar(texto):
         return str(texto).encode('latin-1', 'replace').decode('latin-1')
     pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 10, limpiar("FICHA TECNICA DE PLC INDUSTRIAL"), ln=True, align="C")
+    pdf.cell(0, 10, limpiar("FICHA TECNICA DE PLC INDUSTRIAL - DJH"), ln=True, align="C")
     pdf.set_font("Helvetica", "I", 10)
     fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
     estado = "Verificado en Catalogo Local" if verificado else "Identificado mediante Vision IA"
