@@ -1,0 +1,227 @@
+import json
+import os
+import re
+import urllib.parse
+from datetime import datetime
+import streamlit as st
+from PIL import Image
+from google import genai
+from fpdf import FPDF
+
+st.set_page_config(page_title="PLC Scanner Pro", page_icon="⚡", layout="centered")
+
+st.title("⚡ Escáner Inteligente de PLCs")
+st.write("Sube una imagen o toma foto de cualquier PLC para obtener su documentación técnica y descargar su ficha.")
+
+if "ultimo_resultado" not in st.session_state:
+    st.session_state.ultimo_resultado = None
+if "es_verificado" not in st.session_state:
+    st.session_state.es_verificado = False
+if "clave_real" not in st.session_state:
+    st.session_state.clave_real = None
+
+def cargar_db():
+    with open("plcs.json", "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def guardar_en_db(codigo, datos_plc):
+    db = cargar_db()
+    db[codigo] = datos_plc
+    with open("plcs.json", "w", encoding="utf-8") as f:
+        json.dump(db, f, indent=2, ensure_ascii=False)
+
+def crear_ficha_pdf(codigo, datos, verificado):
+    pdf = FPDF()
+    pdf.add_page()
+    def limpiar(texto):
+        return str(texto).encode('latin-1', 'replace').decode('latin-1')
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, limpiar("FICHA TECNICA DE PLC INDUSTRIAL"), ln=True, align="C")
+    pdf.set_font("Helvetica", "I", 10)
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+    estado = "Verificado en Catalogo Local" if verificado else "Identificado mediante Vision IA"
+    pdf.cell(0, 6, limpiar(f"Generado: {fecha} | Estado: {estado}"), ln=True, align="C")
+    pdf.ln(8)
+    secciones = [
+        ("Codigo / Numero de Parte", codigo),
+        ("Marca", datos.get("marca", "N/A")),
+        ("Modelo", datos.get("modelo", "N/A")),
+        ("Alimentacion Electrica (PRECAUCION)", datos.get("alimentacion", "N/A")),
+        ("Software de Programacion", datos.get("software", "N/A")),
+        ("Interfaz y Cableado PC-PLC", datos.get("interfaz", "N/A")),
+        ("Distribucion de Borneras (Pinout)", datos.get("pinout_texto", "N/A"))
+    ]
+    for titulo, contenido in secciones:
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.set_fill_color(230, 235, 240)
+        pdf.cell(0, 8, limpiar(f" {titulo}"), ln=True, fill=True)
+        pdf.set_font("Helvetica", "", 10)
+        pdf.multi_cell(0, 6, limpiar(contenido))
+        pdf.ln(3)
+    pdf.ln(5)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.multi_cell(0, 5, limpiar("NOTA DE SEGURIDAD: Verifique fisicamente la etiqueta de voltaje en el equipo antes de energizar."))
+    return bytes(pdf.output())
+
+DB_PLCS = cargar_db()
+
+with st.sidebar:
+    st.header("Configuración")
+    api_key = st.text_input("Google AI API Key", type="password", help="Pega tu clave de Google AI Studio")
+    st.markdown("---")
+    st.write("**Marcas principales:**")
+    st.caption("• Siemens\n• Allen-Bradley\n• Mitsubishi Electric\n• Omron\n• EGH Control & Automation")
+    st.markdown("---")
+    st.write(f"**Catálogo local ({len(DB_PLCS)} modelos):**")
+    for code, info in DB_PLCS.items():
+        st.caption(f"• {info['marca']} (`{code}`)")
+
+def normalizar_codigo(texto):
+    return re.sub(r'[^A-Z0-9]', '', texto.upper())
+
+def analizar_imagen_plc(img_pil, key):
+    client = genai.Client(api_key=key)
+    prompt = """
+    Eres un ingeniero experto en automatización industrial y PLCs.
+    Analiza esta imagen de un PLC industrial.
+    Devuelve ÚNICAMENTE un objeto JSON válido (sin bloques markdown ```json) con exactamente estas llaves:
+    {
+      "es_plc": true o false,
+      "codigo_exacto": "Número de parte o catálogo exacto impreso. Si no se lee completo, pon el modelo principal visible (ej. S7-1500, FX5U-32MR, 1769-L16ER)",
+      "marca": "Marca del PLC",
+      "modelo": "Familia y modelo completo estimado o leído",
+      "alimentacion": "Voltaje y tipo de alimentación típica de este modelo (ej. 24V DC o 120/240V AC)",
+      "software": "Software oficial necesario para programarlo y versión recomendada",
+      "interfaz": "Cable, protocolo y puerto físico necesario para conectarlo a la PC",
+      "pinout_texto": "Descripción clara de sus borneras de alimentación, entradas (DI/AI) y salidas (DO/AO) según este modelo"
+    }
+    """
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=[img_pil, prompt]
+    )
+    texto_limpio = response.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    return json.loads(texto_limpio)
+opcion = st.radio("Origen de la imagen:", ["Subir imagen", "Usar cámara"], horizontal=True)
+if opcion == "Subir imagen":
+    imagen_subida = st.file_uploader("Sube una fotografía del PLC", type=["jpg", "jpeg", "png", "webp"])
+else:
+    imagen_subida = st.camera_input("Enfoca el PLC y captura")
+
+if imagen_subida is not None:
+    img = Image.open(imagen_subida)
+    st.image(img, caption="Vista previa", use_container_width=True)
+
+    if st.button("🔍 Analizar PLC", type="primary", use_container_width=True):
+        if not api_key:
+            st.error("⚠️ Ingresa tu Google AI API Key en el menú de la izquierda para continuar.")
+        else:
+            with st.spinner("Identificando hardware, borneras y software..."):
+                try:
+                    resultado = analizar_imagen_plc(img, api_key)
+                    if not resultado.get("es_plc", False):
+                        st.warning("La imagen no parece corresponder a un PLC industrial.")
+                        st.session_state.ultimo_resultado = None
+                    else:
+                        codigo_leido = resultado.get("codigo_exacto", "MODELO_GENERICO")
+                        codigo_norm = normalizar_codigo(codigo_leido)
+                        plc_local = None
+                        clave_real = None
+                        for clave, datos in DB_PLCS.items():
+                            if codigo_norm and normalizar_codigo(clave) == codigo_norm:
+                                plc_local = datos
+                                clave_real = clave
+                                break
+                        if plc_local:
+                            st.session_state.ultimo_resultado = plc_local
+                            st.session_state.es_verificado = True
+                            st.session_state.clave_real = clave_real
+                        else:
+                            st.session_state.ultimo_resultado = resultado
+                            st.session_state.es_verificado = False
+                            st.session_state.clave_real = codigo_leido
+                except Exception as e:
+                    st.error(f"Error al procesar la imagen: {e}")
+
+if st.session_state.ultimo_resultado is not None:
+    datos_mostrar = st.session_state.ultimo_resultado
+    es_verificado = st.session_state.es_verificado
+    clave_real = st.session_state.clave_real
+
+    st.markdown("---")
+    if es_verificado:
+        st.success(f"✅ **Equipo verificado en base local:** {datos_mostrar['marca']} — {datos_mostrar['modelo']} (`{clave_real}`)")
+    else:
+        st.success(f"✅ **Equipo identificado por visión IA:** {datos_mostrar['marca']} — {datos_mostrar['modelo']}")
+        st.info(f"**Código detectado:** `{clave_real}`")
+
+    st.warning(f"⚡ **Alimentación eléctrica:** {datos_mostrar['alimentacion']}")
+
+    pdf_bytes = crear_ficha_pdf(clave_real, datos_mostrar, es_verificado)
+    st.download_button(
+        label="📄 Descargar Ficha Técnica Resumida (PDF)",
+        data=pdf_bytes,
+        file_name=f"Ficha_Tecnica_{normalizar_codigo(clave_real)}.pdf",
+        mime="application/pdf",
+        use_container_width=True
+    )
+
+    tab1, tab2, tab3, tab4 = st.tabs(["🔌 Pinout", "💻 Software", "🔗 Interfaz", "📄 Manual"])
+    with tab1:
+        st.subheader("Distribución de Borneras (Pinout)")
+        st.write(datos_mostrar["pinout_texto"])
+        if es_verificado and os.path.exists(datos_mostrar.get("pinout_img", "")):
+            st.image(datos_mostrar["pinout_img"], caption="Diagrama de conexiones")
+    with tab2:
+        st.subheader("Entorno de Programación")
+        st.write(datos_mostrar["software"])
+    with tab3:
+        st.subheader("Cableado e Interfaz PC-PLC")
+        st.write(datos_mostrar["interfaz"])
+    with tab4:
+        st.subheader("Documentación y Manual Técnico")
+        if es_verificado and os.path.exists(datos_mostrar.get("manual_pdf", "")):
+            with open(datos_mostrar["manual_pdf"], "rb") as pdf_file:
+                st.download_button(
+                    label="📥 Descargar Manual Completo (PDF)",
+                    data=pdf_file,
+                    file_name=f"Manual_{clave_real}.pdf",
+                    mime="application/pdf"
+                )
+        else:
+            params = urllib.parse.urlencode({"q": f"{datos_mostrar['marca']} {datos_mostrar['modelo']} manual pdf"})
+            url_manual = "https://google.com?" + params
+            st.write("Consulta o descarga el manual oficial del fabricante directamente aquí:")
+            st.link_button("🌐 Buscar Manual Oficial en PDF", url_manual)
+
+    if not es_verificado:
+        st.markdown("---")
+        with st.expander("💾 ¿Deseas guardar este PLC en tu base de datos local?", expanded=True):
+            st.write("Puedes editar cualquier dato antes de registrarlo en `plcs.json`:")
+            nuevo_codigo = st.text_input("Número de parte / Código único:", value=clave_real)
+            nueva_marca = st.text_input("Marca:", value=datos_mostrar.get("marca", ""))
+            nuevo_modelo = st.text_input("Modelo:", value=datos_mostrar.get("modelo", ""))
+            nueva_alim = st.text_input("Alimentación:", value=datos_mostrar.get("alimentacion", ""))
+            nuevo_soft = st.text_input("Software:", value=datos_mostrar.get("software", ""))
+            nueva_interfaz = st.text_input("Interfaz / Cable:", value=datos_mostrar.get("interfaz", ""))
+            nuevo_pinout = st.text_area("Pinout (Borneras):", value=datos_mostrar.get("pinout_texto", ""))
+
+            if st.button("➕ Guardar en catálogo local (plcs.json)", type="secondary", use_container_width=True):
+                if nuevo_codigo.strip():
+                    registro = {
+                        "marca": nueva_marca.strip(),
+                        "modelo": nuevo_modelo.strip(),
+                        "alimentacion": nueva_alim.strip(),
+                        "software": nueva_soft.strip(),
+                        "interfaz": nueva_interfaz.strip(),
+                        "pinout_texto": nuevo_pinout.strip(),
+                        "pinout_img": f"assets/{normalizar_codigo(nuevo_codigo).lower()}_pinout.png",
+                        "manual_pdf": f"assets/{normalizar_codigo(nuevo_codigo).lower()}_manual.pdf"
+                    }
+                    guardar_en_db(nuevo_codigo.strip(), registro)
+                    st.session_state.es_verificado = True
+                    st.session_state.clave_real = nuevo_codigo.strip()
+                    st.session_state.ultimo_resultado = registro
+                    st.rerun()
+                else:
+                    st.error("El código o número de parte no puede quedar vacío.")

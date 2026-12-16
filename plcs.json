@@ -1,0 +1,63 @@
+{
+  "6ES7214-1AG40-0XB0": {
+    "marca": "Siemens",
+    "modelo": "SIMATIC S7-1200, CPU 1214C DC/DC/DC",
+    "alimentacion": "24V DC (Rango permitido: 20.4 - 28.8V DC)",
+    "software": "TIA Portal (STEP 7 Basic / Professional V13 o superior)",
+    "interfaz": "Cable Ethernet estándar (RJ45) directo al puerto PROFINET X1",
+    "pinout_texto": "L+ / M: Alimentación 24V DC | DI a.0 - DI b.5: 14 Entradas Digitales 24V DC | DQ a.0 - DQ b.1: 10 Salidas Digitales 24V DC (Transistor) | AI 0 - AI 1: 2 Entradas Analógicas (0-10V)",
+    "pinout_img": "assets/s7_1200_pinout.png",
+    "manual_pdf": "assets/s7_1200_manual.pdf"
+  },
+  "6ES7214-1BE30-0XB0": {
+    "marca": "Siemens",
+    "modelo": "SIMATIC S7-1200, CPU 1214C AC/DC/RLY",
+    "alimentacion": "85 - 264V AC (47 - 63 Hz)",
+    "software": "TIA Portal (STEP 7 Basic / Professional V11 o superior)",
+    "interfaz": "Cable Ethernet estándar (RJ45) directo al puerto PROFINET X1",
+    "pinout_texto": "L1 / N / Tierra: Alimentación 120/240V AC | L+ / M: Salida auxiliar 24V DC | DI a.0 - DI b.5: 14 Entradas Digitales 24V DC | DQ a.0 - DQ b.1: 10 Salidas a Relevador (2A max) | AI 0 - AI 1: 2 Entradas Analógicas (0-10V)",
+    "pinout_img": "assets/s7_1200_ac_pinout.png",
+    "manual_pdf": "assets/s7_1200_manual.pdf"
+  },
+  "1766-L32BWA": {
+    "marca": "Allen-Bradley",
+    "modelo": "MicroLogix 1400 32-Point Controller",
+    "alimentacion": "120/240V AC",
+    "software": "RSLogix 500 + RSLinx Classic",
+    "interfaz": "Cable Ethernet RJ45 (Canal 1) o Cable serial Mini-DIN 8 pines 1761-CBL-PM02 (Canal 0)",
+    "pinout_texto": "L1 / N / GND: Alimentación 120/240V AC | IN 0 - IN 19: 20 Entradas Digitales 24V DC | OUT 0 - OUT 11: 12 Salidas a Relevador",
+    "pinout_img": "assets/ml1400_pinout.png",
+    "manual_pdf": "assets/ml1400_manual.pdf"
+  },
+  "FX3U-32MR/ES": {
+    "marca": "Mitsubishi Electric",
+    "modelo": "MELSEC-F Series FX3U-32MR/ES",
+    "alimentacion": "100 - 240V AC (50/60 Hz)",
+    "software": "GX Works2 o GX Developer",
+    "interfaz": "Cable USB-SC09-FX (Mini-DIN 8 pines RS-422 a USB) o adaptador FX3U-ENET-ADP para Ethernet",
+    "pinout_texto": "L / N: Alimentación 100-240V AC | S/S + X000 - X017: 16 Entradas Digitales 24V DC (Sink/Source) | COM1-COM4 + Y000 - Y017: 16 Salidas a Relevador",
+    "pinout_img": "assets/fx3u_pinout.png",
+    "manual_pdf": "assets/fx3u_manual.pdf"
+  },
+  "CP1E-N30DR-A": {
+    "marca": "Omron",
+    "modelo": "SYSMAC CP1E-N30DR-A",
+    "alimentacion": "100 - 240V AC (50/60 Hz)",
+    "software": "CX-Programmer (paquete CX-One)",
+    "interfaz": "Cable USB estándar Tipo A a Tipo B (cable de impresora) directo al puerto USB periférico",
+    "pinout_texto": "L1 / L2/N / GR: Alimentación 100-240V AC | COM + 0.00 - 1.05: 18 Entradas Digitales 24V DC | COM + 100.00 - 101.03: 12 Salidas a Relevador",
+    "pinout_img": "assets/cp1e_pinout.png",
+    "manual_pdf": "assets/cp1e_manual.pdf"
+  },
+  "EGAT16S0T": {
+    "marca": "EGH Control & Automation",
+    "modelo": "PLC Compacto Serie EGAT (EGAT16S0T)",
+    "alimentacion": "24V DC",
+    "software": "GX Works2 / Software de programación EGH (Compatible protocolo FX)",
+    "interfaz": "Cable de programación serial RS-232 / Mini-DIN 8 pines a USB (según puerto de CPU)",
+    "pinout_texto": "+24V / 0V: Alimentación 24V DC | S/S + X0 - X7: 8 Entradas Digitales 24V DC | COM + Y0 - Y7: 8 Salidas Digitales a Transistor NPN",
+    "pinout_img": "assets/egh_egat16_pinout.png",
+    "manual_pdf": "assets/egh_egat16_manual.pdf"
+  }
+}
+
