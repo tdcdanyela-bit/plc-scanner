@@ -46,6 +46,8 @@ if "es_verificado" not in st.session_state:
     st.session_state.es_verificado = False
 if "clave_real" not in st.session_state:
     st.session_state.clave_real = None
+if "diagnostico_leds" not in st.session_state:
+    st.session_state.diagnostico_leds = None
 
 def cargar_db():
     with open("plcs.json", "r", encoding="utf-8") as f:
@@ -129,6 +131,20 @@ def analizar_imagen_plc(img_pil, key):
     )
     texto_limpio = response.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     return json.loads(texto_limpio)
+
+def obtener_diagnostico_leds(marca, modelo, codigo, key):
+    client = genai.Client(api_key=key)
+    prompt = f"""
+    Actúa como especialista en mantenimiento industrial. Para el PLC {marca} {modelo} (código {codigo}), entrega una guía rápida y puntual en formato de viñetas cortas con:
+    1. Significado de sus indicadores LED principales (RUN, STOP, ERROR/SF/FAULT, MAINT, etc.).
+    2. Protocolos de comunicación soportados (ej. PROFINET, EtherNet/IP, Modbus RTU/TCP) e IP o parámetros seriales por defecto.
+    3. 2 fallas comunes de puesta en marcha y cómo resolverlas rápido.
+    """
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=[prompt]
+    )
+    return response.text.strip()
 opcion = st.radio("Origen de la imagen:", ["Subir imagen", "Usar cámara"], horizontal=True)
 if opcion == "Subir imagen":
     imagen_subida = st.file_uploader("Sube una fotografía del PLC", type=["jpg", "jpeg", "png", "webp"])
@@ -146,6 +162,7 @@ if imagen_subida is not None:
             with st.spinner("Identificando hardware, borneras y software..."):
                 try:
                     resultado = analizar_imagen_plc(img, api_key)
+                    st.session_state.diagnostico_leds = None
                     if not resultado.get("es_plc", False):
                         st.warning("La imagen no parece corresponder a un PLC industrial.")
                         st.session_state.ultimo_resultado = None
@@ -210,16 +227,63 @@ if st.session_state.ultimo_resultado is not None:
         if es_verificado and os.path.exists(datos_mostrar.get("manual_pdf", "")):
             with open(datos_mostrar["manual_pdf"], "rb") as pdf_file:
                 st.download_button(
-                    label="📥 Descargar Manual Completo (PDF)",
+                    label="📥 Descargar Manual Completo Guardado (PDF)",
                     data=pdf_file,
                     file_name=f"Manual_{clave_real}.pdf",
-                    mime="application/pdf"
+                    mime="application/pdf",
+                    use_container_width=True
                 )
         else:
-            params = urllib.parse.urlencode({"q": f"{datos_mostrar['marca']} {datos_mostrar['modelo']} manual pdf"})
-            url_manual = "https://google.com?" + params
-            st.write("Consulta o descarga el manual oficial del fabricante directamente aquí:")
-            st.link_button("🌐 Buscar Manual Oficial en PDF", url_manual)
+            query_pdf = f"{datos_mostrar['marca']} {datos_mostrar['modelo']} {clave_real if clave_real != 'MODELO_GENERICO' else ''} manual filetype:pdf"
+            params_pdf = urllib.parse.urlencode({"q": query_pdf})
+            url_pdf_directo = "https://google.com?" + params_pdf
+
+            st.write("Accede directamente a los documentos PDF indexados o al centro oficial de descargas del fabricante:")
+            col1, col2 = st.columns(2)
+            with col1:
+                st.link_button("📄 Buscar Archivos PDF Directos", url_pdf_directo, use_container_width=True)
+
+            marca_lower = datos_mostrar.get("marca", "").lower()
+            portales_oficiales = {
+                "siemens": ("Portal Siemens SIOS", "https://siemens.com"),
+                "allen": ("Portal Rockwell Automation", "https://rockwellautomation.com"),
+                "rockwell": ("Portal Rockwell Automation", "https://rockwellautomation.com"),
+                "mitsubishi": ("Portal Mitsubishi Electric", "https://mitsubishielectric.com"),
+                "omron": ("Portal Omron Industrial", "https://omron.com"),
+                "egh": ("Sitio Oficial EGH México", "https://eghca.com.mx")
+            }
+
+            portal_nombre = "Portal Oficial del Fabricante"
+            portal_url = "https://google.com?" + urllib.parse.urlencode({"q": f"{datos_mostrar['marca']} official manuals"})
+
+            for clave_marca, (nombre, url) in portales_oficiales.items():
+                if clave_marca in marca_lower:
+                    portal_nombre = nombre
+                    portal_url = url
+                    break
+
+            with col2:
+                st.link_button(f"🏭 {portal_nombre}", portal_url, use_container_width=True)
+
+        st.markdown("---")
+        st.subheader("Consulta Rápida del Manual")
+        if st.button("🚨 Ver Diagnóstico de LEDs y Fallas Comunes", use_container_width=True):
+            if not api_key:
+                st.error("⚠️ Ingresa tu Google AI API Key en la barra lateral para generar el diagnóstico.")
+            else:
+                with st.spinner("Consultando guía de diagnóstico del equipo..."):
+                    try:
+                        st.session_state.diagnostico_leds = obtener_diagnostico_leds(
+                            datos_mostrar.get("marca", ""),
+                            datos_mostrar.get("modelo", ""),
+                            clave_real,
+                            api_key
+                        )
+                    except Exception as e:
+                        st.error(f"Error al consultar diagnóstico: {e}")
+
+        if st.session_state.diagnostico_leds:
+            st.info(st.session_state.diagnostico_leds)
 
     if not es_verificado:
         st.markdown("---")
