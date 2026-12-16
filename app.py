@@ -15,15 +15,22 @@ st.markdown("""
     .stApp::before {
         content: "DJH";
         position: fixed;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%) rotate(-30deg);
-        font-size: 160px;
+        top: 55%;
+        left: 58%;
+        transform: translate(-50%, -50%) rotate(-25deg);
+        font-size: clamp(180px, 24vw, 340px);
         font-weight: 900;
-        color: rgba(56, 189, 248, 0.07);
-        letter-spacing: 20px;
+        color: rgba(56, 189, 248, 0.12);
+        letter-spacing: 25px;
         pointer-events: none;
         z-index: 0;
+        white-space: nowrap;
+    }
+    @media (max-width: 768px) {
+        .stApp::before {
+            left: 50%;
+            font-size: 150px;
+        }
     }
     </style>
 
